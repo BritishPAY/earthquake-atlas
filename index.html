@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Атлас землетрясений — ISC-GEM 1975–2021</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Serif:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="simulate.css">
+</head>
+<body data-view="map2d">
+<div id="splash"><div class="splash-box"><svg class="splash-wave" viewBox="0 0 40 24" width="64" height="38"><polyline points="0,14 8,14 11,4 15,20 19,10 22,14 40,14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg><div class="splash-title">Атлас землетрясений</div><div class="splash-sub">Загружаю каталог (≈10 МБ)…</div></div></div>
+
+<div id="app">
+
+  <!-- ================= HEADER ================= -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 40 24" width="30" height="18"><polyline points="0,14 8,14 11,4 15,20 19,10 22,14 40,14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/></svg>
+      </span>
+      <div class="brand-text">
+        <h1>Атлас землетрясений</h1>
+        <p class="brand-sub"><span id="statTotalEq">–</span> событий · <span id="statYearRange">–</span> · ISC-GEM</p>
+      </div>
+    </div>
+
+    <nav class="viewtabs" role="tablist" aria-label="Режим отображения">
+      <button class="viewtab active" data-view="map2d" role="tab" aria-selected="true" title="Карта мира (1)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Zm0 0v14m6-12v14"/></svg><span>Карта</span></button>
+      <button class="viewtab" data-view="globe3d" role="tab" aria-selected="false" title="3D-глобус (2)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg><span>Глобус</span></button>
+      <button class="viewtab" data-view="risk" role="tab" aria-selected="false" title="Риск по регионам (3)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg><span>Риск регионов</span></button>
+      <button class="viewtab" data-view="kz3d" role="tab" aria-selected="false" title="Казахстан 3D (4)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Zm0 0v18M4 7.5l8 4.5 8-4.5"/></svg><span>Казахстан 3D</span></button>
+      <button class="viewtab" data-view="city" role="tab" aria-selected="false" title="Алматы 3D (5)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l5-3v15m0-9h5v9m0-5h4v5"/></svg><span>Алматы 3D</span></button>
+    </nav>
+
+    <div class="topbar-actions">
+      <button class="topbtn" id="filtersToggle" type="button">Фильтры <span class="badge" id="filterBadge" hidden></span></button>
+      <button class="topbtn" id="searchOpenBtn" type="button" title="Найти землетрясение (клавиша /)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span class="topbtn-label">Поиск</span><kbd>/</kbd></button>
+      <button class="topbtn" id="guideBtn" type="button" title="Как пользоваться (клавиша ?)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14m0 3h.01"/></svg><span class="topbtn-label">Справка</span></button>
+      <button class="topbtn" id="aboutBtn" type="button" title="Как считаются зоны и риск">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h5"/></svg><span class="topbtn-label">О методике</span></button>
+    </div>
+  </header>
+
+  <!-- ================= MAIN LAYOUT ================= -->
+  <div class="layout">
+
+    <!-- LEFT: filters -->
+    <aside class="sidebar" aria-label="Фильтры">
+
+      <section class="panel kpi-panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Сейчас на карте</h2>
+          <button type="button" class="linkbtn" id="resetAllBtn" title="Вернуть все фильтры к исходным">Сбросить всё</button>
+        </div>
+        <div class="kpis" id="liveStats">
+          <div class="kpi kpi-main"><span class="kpi-v" id="liveCount">–</span><span class="kpi-k">событий</span></div>
+          <div class="kpi"><span class="kpi-v" id="liveMaxMw">–</span><span class="kpi-k">макс. Mw</span></div>
+          <div class="kpi"><span class="kpi-v" id="liveAffected">–</span><span class="kpi-k" title="События, в расчётной зоне которых есть города">задели города</span></div>
+          <div class="kpi"><span class="kpi-v" id="liveTsu">–</span><span class="kpi-k">с цунами</span></div>
+        </div>
+        <div class="active-filters" id="activeFilters"></div>
+      </section>
+
+      <section class="panel search-panel">
+        <label class="panel-title" for="eventSearch">Найти землетрясение</label>
+        <div class="search-wrap">
+          <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="search" id="eventSearch" class="textinput" placeholder="Япония 2011, Чили M8, 2004-12-26…" autocomplete="off" aria-controls="searchResults">
+        </div>
+        <ul class="search-results" id="searchResults" role="listbox" hidden></ul>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Сила (магнитуда Mw)</h2>
+        <ul class="catlist" id="catList"></ul>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Глубина очага</h2>
+        <div class="chiprow" id="depthRow">
+          <label class="chip"><input type="checkbox" value="shallow" checked><span>до 70 км</span></label>
+          <label class="chip"><input type="checkbox" value="mid" checked><span>70–300 км</span></label>
+          <label class="chip"><input type="checkbox" value="deep" checked><span>глубже 300</span></label>
+        </div>
+        <p class="panel-hint">Неглубокие толчки обычно опаснее всего для поверхности.</p>
+      </section>
+
+      <section class="panel">
+        <label class="panel-title" for="countrySearch">Страна / регион</label>
+        <input type="text" id="countrySearch" class="textinput" placeholder="Например, Чили, Япония…" list="countryOptions">
+        <datalist id="countryOptions"></datalist>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Показывать только</h2>
+        <label class="switchline"><input type="checkbox" id="tsunamiOnlyFilter"><span class="sw" aria-hidden="true"></span><span>с подтверждённым цунами</span></label>
+        <label class="switchline"><input type="checkbox" id="mechOnlyFilter"><span class="sw" aria-hidden="true"></span><span>с известным механизмом очага <span class="muted">(точная зона-эллипс)</span></span></label>
+      </section>
+
+      <section class="panel">
+        <h2 class="panel-title">Слои карты</h2>
+        <label class="switchline"><input type="checkbox" id="kzLayerToggle"><span class="sw" aria-hidden="true"></span><span>здания Казахстана <span class="muted">(2,85 млн, клетки ~1 км)</span></span></label>
+        <p class="panel-hint" id="kzLayerHint">Без выбранного события — плотность застройки, с событием — условная степень повреждения.</p>
+      </section>
+
+      <section class="panel">
+        <div class="panel-head">
+          <h2 class="panel-title">Сильнейшие в выборке</h2>
+          <button type="button" class="linkbtn" id="exportCsvBtn" title="Скачать текущую выборку как CSV">⤓ CSV</button>
+        </div>
+        <ol class="toplist" id="topList"></ol>
+      </section>
+
+      <p class="sidebar-foot">Каталог ISC-GEM: у <span id="statMechShare">–</span> событий известен механизм очага, <span id="statTsuCount">–</span> вызвали цунами (NOAA).</p>
+    </aside>
+
+    <!-- CENTER: visualization -->
+    <main class="stage">
+
+      <div class="view-pane active" id="view-map2d">
+        <canvas id="canvas2d"></canvas>
+        <div class="map-controls" role="group" aria-label="Масштаб карты">
+          <button type="button" id="zoomInBtn" title="Приблизить (+)">+</button>
+          <button type="button" id="zoomOutBtn" title="Отдалить (−)">−</button>
+          <button type="button" id="zoomResetBtn" title="Показать весь мир (0)">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        </div>
+        <div class="legend-float" id="legendMap"></div>
+        <div class="legend-float" id="legendKz" style="display:none; top:16px; bottom:auto;">
+          <div class="legend-row"><b>Здания Казахстана (OSM)</b></div>
+          <div class="legend-note">Без события: плотность (светлее — больше зданий). С событием: условная средняя степень повреждения (0 → 3+), прозрачные клетки — меньше 0,1.</div>
+        </div>
+        <div class="hint-float" id="mapHint">Наведите на точку — подсказка. Клик — карточка события и города в зоне толчков.</div>
+      </div>
+
+      <div class="view-pane" id="view-globe3d">
+        <canvas id="canvas3d"></canvas>
+        <div class="legend-float" id="legendGlobe"></div>
+        <div class="hint-float">Перетаскивайте для вращения, колесо — масштаб.</div>
+      </div>
+
+      <div class="view-pane" id="view-risk">
+        <div class="risk-grid">
+          <div class="risk-map-wrap">
+            <h2 class="panel-title">Где выделилось больше всего сейсмической энергии</h2>
+            <p class="panel-hint">Ячейки 5°×5°, весь каталог 1975–2021. Чем краснее — тем больше суммарная энергия.</p>
+            <div class="risk-canvas-box">
+              <canvas id="canvasRisk"></canvas>
+              <div class="legend-float" id="legendRisk"></div>
+            </div>
+          </div>
+          <div class="risk-rank-wrap">
+            <h2 class="panel-title">Топ регионов по риску</h2>
+            <p class="panel-hint">Индекс риска = log₁₀ суммарной сейсмической энергии за период наблюдений. Показан весь каталог 1975–2021; фильтры карты на эту вкладку не влияют.</p>
+            <ol class="ranklist" id="riskRankList"></ol>
+            <h2 class="panel-title" style="margin-top:16px;">События, задевшие больше всего зданий Казахстана</h2>
+            <p class="panel-hint">Число зданий в зоне расчётной интенсивности ≥5. Клик — показать на карте со слоем зданий.</p>
+            <ol class="ranklist" id="kzTopList"></ol>
+          </div>
+        </div>
+      </div>
+
+      <div class="view-pane" id="view-kz3d">
+        <div class="city-grid">
+          <div class="city-scene-wrap">
+            <canvas id="canvasKz3d" style="width:100%;height:100%;display:block;border-radius:6px;background:#0d1b30;cursor:grab;touch-action:none;"></canvas>
+            <div class="legend-float" id="legendKz3"></div>
+            <div class="city-event-caption" id="kz3Caption"></div>
+            <div class="hint-float">Левая кнопка — вращение, правая или Shift — сдвиг, колесо — масштаб. На телефоне: 1 палец — вращение, 2 — масштаб и сдвиг.</div>
+          </div>
+          <div class="city-rank-wrap">
+            <h2 class="panel-title">Казахстан — 3D-карта повреждений</h2>
+            <p class="panel-hint">Один столбик на клетку ~1×1 км (2,85 млн зданий из OpenStreetMap). Выберите событие из списка: цвет столбиков — условная степень повреждения по сценарию уязвимости. Список отсортирован по числу зданий в зоне расчётной интенсивности ≥5.</p>
+            <div class="city-mode">
+              <button type="button" id="kz3ModeDamage" class="active">Условная повреждаемость</button>
+              <button type="button" id="kz3ModeDensity">Плотность застройки</button>
+            </div>
+            <div class="city-mode" title="Сенсибилити: на сколько стандартных отклонений модели интенсивность сдвинута вверх">
+              <button type="button" data-shift="0" class="active">Расчётная оценка</button>
+              <button type="button" data-shift="1">+1σ</button>
+              <button type="button" data-shift="2">+2σ</button>
+            </div>
+            <p class="panel-hint" style="margin-top:-4px;">σ — разброс самой модели (≈0,7–0,9 балла). «+1σ» и «+2σ» — пессимистичные сценарии, чтобы видеть чувствительность результата.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <button class="resetbtn" id="kz3Reset" type="button" style="margin-left:0;">Сбросить событие</button>
+              <button class="resetbtn" data-kzfly="all" type="button" style="margin-left:0;">Вся страна</button>
+              <button class="resetbtn" data-kzfly="almaty" type="button" style="margin-left:0;">Алматы</button>
+              <button class="resetbtn" data-kzfly="astana" type="button" style="margin-left:0;">Астана</button>
+              <button class="resetbtn" data-kzfly="shymkent" type="button" style="margin-left:0;">Шымкент</button>
+              <button class="resetbtn" data-kzfly="aktobe" type="button" style="margin-left:0;">Актобе</button>
+            </div>
+            <ol class="ranklist" id="kz3EventList"></ol>
+            <details class="city-assump"><summary>О сцене и ограничениях</summary><p>Это <b>не</b> 3D по каждому зданию: 2,85 млн зданий в браузер не поместятся. Высота столбика преувеличена и растёт при отдалении камеры; цвет — сценарий (тип и высота здания угаданы по OSM), а не прогноз ущерба. Интенсивность — по опубликованному уравнению (глобальное среднее, без учёта грунтов), поэтому при центральной оценке повреждений почти нет: используйте «+1σ» и «+2σ», чтобы увидеть чувствительность. ⚠ — глубокие события, для которых модель не рассчитана. Подробные 3D-здания есть для Алматы — вкладка «Алматы 3D».</p></details>
+          </div>
+        </div>
+      </div>
+
+      <div class="view-pane" id="view-city">
+        <div class="city-grid">
+          <div class="city-scene-wrap">
+            <canvas id="canvasCity"></canvas>
+            <div class="legend-float" id="legendCity"></div>
+            <div class="city-event-caption" id="cityEventCaption"></div>
+            <div class="city-status" id="cityStatus"></div>
+            <div class="hint-float">Левая кнопка — вращение, правая или Shift — сдвиг, колесо — масштаб. На телефоне: 1 палец — вращение, 2 — масштаб и сдвиг.</div>
+          </div>
+          <div class="city-rank-wrap">
+            <h2 class="panel-title">Алматы — весь город (OpenStreetMap)</h2>
+            <p class="panel-hint">
+              Список — расчётная интенсивность в центре города для событий каталога 1975+ (та же модель затухания, что и везде на сайте). При выборе события каждое здание красится: в режиме «условная повреждаемость» — по сценарию уязвимости (тип и высота здания), в режиме «тряска» — только по интенсивности в его точке.
+            </p>
+            <details id="cityAssumptions" class="city-assump"></details>
+            <div class="city-mode">
+              <button type="button" id="cityModeDamage" class="active">Условная повреждаемость</button>
+              <button type="button" id="cityModeShaking">Тряска (интенсивность)</button>
+            </div>
+            <div class="city-mode" title="Сенсибилити: на сколько стандартных отклонений модели интенсивность сдвинута вверх">
+              <button type="button" data-shift="0" class="active">Расчётная оценка</button>
+              <button type="button" data-shift="1">+1σ</button>
+              <button type="button" data-shift="2">+2σ</button>
+            </div>
+            <p class="panel-hint" style="margin-top:-4px;">σ — разброс самой модели (≈0,7–0,9 балла). «+1σ» и «+2σ» — пессимистичные сценарии, чтобы видеть чувствительность результата.</p>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+              <button class="resetbtn" id="cityResetBtn" type="button" style="margin-left:0;">Сбросить цвета</button>
+              <button class="resetbtn" id="cityParkBtn" type="button" style="margin-left:0;">📍 К собору</button>
+              <button class="resetbtn" id="cityAllBtn" type="button" style="margin-left:0;">Весь город</button>
+            </div>
+            <div id="cityStats"></div>
+            <ol class="ranklist" id="cityEventList"></ol>
+            <details class="city-assump"><summary>О сцене и ограничениях</summary><p>🏛️ <b>Вознесенский собор</b> (жёлтая метка-«маяк», белый контур) — деревянный, построен в 1904–1907 без единого гвоздя, пережил Кебинское землетрясение 1911 года (M7.7) почти без повреждений. В каталоге 1975+ этого события нет, это историческая справка. Контуры зданий реальные (OpenStreetMap), но высоты в основном угаданы: явная высота задана у 0,2% зданий, этажность — у 5,5%, остальным высота выставлена по типу здания (дом — 4,5 м, многоэтажка — 15 м и т. д.). Постройки мельче 25 м² без тегов не показаны.</p></details>
+          </div>
+        </div>
+      </div>
+
+    </main>
+
+  </div>
+
+  <!-- ================= TIMELINE ================= -->
+  <footer class="timeline">
+    <div class="timeline-controls">
+      <button id="playBtn" class="playbtn" type="button" aria-label="Воспроизвести" title="Анимация по годам (пробел)">▶</button>
+      <div class="timeline-years">
+        <span id="yearFromLabel">1975</span>
+        <span class="timeline-sep">—</span>
+        <span id="yearToLabel">2021</span>
+      </div>
+      <span class="timeline-count" id="rangeCount"></span>
+      <div class="speed" role="group" aria-label="Скорость анимации">
+        <button type="button" data-speed="520">0,5×</button>
+        <button type="button" data-speed="260" class="active">1×</button>
+        <button type="button" data-speed="110">2×</button>
+      </div>
+      <button id="resetRangeBtn" class="resetbtn" type="button">Все годы</button>
+    </div>
+    <div class="timeline-track-wrap">
+      <canvas id="timelineHist"></canvas>
+      <div class="range-slider" id="rangeSlider">
+        <div class="range-fill" id="rangeFill"></div>
+        <div class="range-handle" id="handleFrom" tabindex="0" role="slider" aria-label="Начало диапазона"></div>
+        <div class="range-handle" id="handleTo" tabindex="0" role="slider" aria-label="Конец диапазона"></div>
+      </div>
+    </div>
+    <div class="timeline-axis" id="timelineAxis" aria-hidden="true"></div>
+  </footer>
+
+</div>
+
+<!-- ================= DETAIL DRAWER ================= -->
+<aside id="detailDrawer" class="drawer">
+  <button class="drawer-close" id="drawerClose" aria-label="Закрыть">&times;</button>
+  <div id="drawerContent"></div>
+</aside>
+<div id="drawerBackdrop" class="drawer-backdrop"></div>
+
+<!-- ================= GUIDE MODAL ================= -->
+<div id="guideModal" class="modal-backdrop">
+  <div class="modal">
+    <button class="drawer-close" id="guideClose" aria-label="Закрыть">&times;</button>
+    <h2>С чего начать</h2>
+    <p>Атлас показывает землетрясения мира за 1975–2021 годы и оценивает, какие города и здания они могли задеть. Вверху — вкладки:</p>
+    <ul>
+      <li><b>Карта</b> и <b>Глобус</b> — все события: цвет и размер точки показывают силу. <b>Клик по точке</b> открывает карточку с городами в зоне действия. Внизу — шкала времени (можно сузить годы или нажать ▶).</li>
+      <li><b>Риск регионов</b> — где сумма сейсмической энергии за период была выше всего.</li>
+      <li><b>Казахстан 3D</b> — здания страны (столбики по клеткам ~1 км) и условная степень повреждения от выбранного события.</li>
+      <li><b>Алматы 3D</b> — реальные контуры 260 тыс. зданий города.</li>
+      <li><b>⚡ Устроить землетрясение</b> (кнопка вверху или клавиша <kbd>E</kbd>) — задайте силу, глубину и разлом и кликните по карте: появятся волны, зоны тряски, города и люди в зоне, а в режиме «Казахстан» — условные повреждения зданий.</li>
+    </ul>
+    <div class="guide-tips">
+      <div><kbd>/</kbd> поиск по стране, году или силе — например, «Чили M8» или «2011»</div>
+      <div><kbd>1</kbd>–<kbd>5</kbd> переключение вкладок · <kbd>Пробел</kbd> анимация по годам · <kbd>Esc</kbd> закрыть</div>
+      <div>В карточке события есть кнопка «Скопировать ссылку» — ею можно поделиться</div>
+    </div>
+    <p>Попробуйте на примере:</p>
+    <div id="guideExamples" class="example-row"></div>
+    <details class="city-assump" style="margin-top:14px;">
+      <summary>Что значат термины</summary>
+      <p><b>Mw</b> — магнитуда: сила самого землетрясения (на 1 больше — примерно в 30 раз больше энергии).<br>
+      <b>Интенсивность (MMI)</b> — насколько сильно трясло в конкретном месте, шкала 1–12; убывает с расстоянием. «I≈5,2±0,7» — оценка и разброс модели.<br>
+      <b>Класс A–F</b> — условная уязвимость здания (A — самые уязвимые). <b>Степень повреждения</b> — число от 0 до 5.<br>
+      <b>σ, «+1σ»</b> — запас на неточность модели: пессимистичный сценарий.</p>
+    </details>
+    <p class="modal-source">Всё, что касается зданий и повреждений, — сценарий по упрощённой модели, а не прогноз ущерба. Подробности — во вкладке «О методике».</p>
+    <button type="button" class="guide-start" id="guideStart">Понятно, начать</button>
+  </div>
+</div>
+
+<!-- ================= ABOUT MODAL ================= -->
+<div id="aboutModal" class="modal-backdrop">
+  <div class="modal">
+    <button class="drawer-close" id="aboutClose" aria-label="Закрыть">&times;</button>
+    <h2>О методике</h2>
+    <p>Сайт использует каталог <strong>ISC-GEM</strong> (только события 1975 года и позже — подробнее ниже) и справочник городов мира с населением. Прямой связи между ними нет, поэтому зона поражения каждого землетрясения — не факт из наблюдений, а оценка по геофизической модели.</p>
+
+    <h3>Почему с 1975 года</h3>
+    <p>С 1976 года заработал проект <strong>GCMT</strong> (Global Centroid Moment Tensor), и для большинства землетрясений в каталоге появился механизм очага — ориентация и тип разрыва. До этого он есть лишь у единичных событий. Отрезав каталог по 1975 году, мы теряем часть истории (в т.ч. Чили-1960, M9.5 — сильнейшее зарегистрированное землетрясение), зато для <strong>86,6%</strong> оставшихся 57 456 событий модель опасности становится значительно точнее.</p>
+
+    <h3>Зона поражения: эллипс разрыва вместо точки</h3>
+    <p>Там, где механизм очага известен, землетрясение больше не точка. По магнитуде оценивается длина разрыва по эмпирической регрессии <strong>Уэллса и Копперсмита (1994)</strong> для всех типов подвижки вместе — log₁₀(L) = −2.44 + 0.59·Mw; тип подвижки (взброс/сброс/сдвиг, по углу rake) показывается в карточке, но на длину не влияет. Разрыв ориентируется по простиранию (strike) через эпицентр, и все расстояния до городов считаются <strong>от ближайшей точки на линии разрыва</strong> (по сфере, с учётом перехода через 180-й меридиан), а не от эпицентра — получается вытянутый эллипс, а не круг.</p>
+    <p>Для событий без механизма (≈13,4%, в основном более мелкие) используется прежняя точечная модель.</p>
+
+    <h3>Интенсивность толчков</h3>
+    <p>Интенсивность (баллы MMI) считается по опубликованному уравнению <strong>Allen, Wald &amp; Worden (2012)</strong> для неглубоких коровых землетрясений в активных областях, в версии по расстоянию до разрыва (коэффициенты — как в референсной реализации GEM OpenQuake):</p>
+    <p style="font-family:monospace;font-size:12.5px;color:var(--text-hi)">MMI = 3,950 + 0,913·M − 1,107·ln√(R² + (1 + 0,813·e^(M−5))²)</p>
+    <p>Разброс самой модели — σ ≈ 0,7–0,9 балла; он показан как «±» в списках, а кнопки «+1σ» и «+2σ» дают пессимистичные сценарии. Из уравнения получены два радиуса: <strong>зона ощутимых толчков</strong> (MMI ≥ 4) и <strong>зона сильных толчков</strong> (MMI ≥ 7); у большинства событий зоны сильных толчков нет вовсе. <b>Важно:</b> уравнение откалибровано для M 5,0–7,9 и расстояний до 300 км; для более сильных событий и для больших радиусов (например, зона ощутимых толчков Тохоку-2011 — 1 722 км) это экстраполяция, а не проверенная оценка.</p>
+    <p><b>История этой модели.</b> В первых версиях сайта стояла моя самодельная формула затухания (в духе Ковеслигети) с поглощением, подобранным «по правдоподобию». Сравнение с опубликованным уравнением показало, что она завышала интенсивность на 1–2 балла на расстояниях 50–300 км для событий M6–8, поэтому все расчёты заменены. <b>Область применения:</b> уравнение построено для неглубоких коровых событий. Для глубоких (&gt;70 км, например Гиндукуш) и для зон субдукции оно не рассчитано: такие события помечены ⚠, их зона, скорее всего, занижена.</p>
+
+    <h3>Привязка к стране: полигон + запасной вариант</h3>
+    <p>Эпицентр сначала проверяется на попадание в реальный контур страны (те же границы, что нарисованы на карте). Если да — берётся эта страна: точнее, чем «ближайший город», особенно у границ. Если эпицентр в открытом океане (как у большинства сильных подводных землетрясений) — используется прежний способ: ближайший город из справочника в радиусе 300 км. Из-за этого около 30% событий по-прежнему не привязаны ни к одной стране — это океанические разломы вдали от суши, а не ошибка метода.</p>
+
+    <h3>Цунами</h3>
+    <p>Каждое землетрясение сверено с <strong>NOAA/NGDC Global Historical Tsunami Database</strong> по дате и координатам очага. Из 422 сейсмогенных цунами-событий 1975+ в этой базе сопоставлено 416 (98,6%) — для них в карточке события показаны категории погибших/разрушенных домов/ущерба и, где есть, интенсивность волны. Это <strong>исторический факт</strong>, а не расчёт — единственная часть модели, не основанная на приближениях. При автоматическом сопоставлении 74 записи цунами оказались привязаны к афтершокам (например, цунами Чили-2010 — к толчку M5,4 того же дня); они перенесены на главный толчок серии (±1 день, до 150 км, Mw ≥ 6,5). Записи, для которых в серии нет более сильного толчка, оставлены как есть.</p>
+
+    <h3>Слой зданий Казахстана</h3>
+    <p>Из выгрузки OpenStreetMap по Казахстану посчитано 2,85 млн зданий (после того же фильтра мелких построек, что и для Алматы), сведённых в клетки ~1×1 км: число зданий и условные классы уязвимости по тем же правилам, что в 3D-сцене Алматы. Здания, заданные не контуром, а сложным многоугольником (relation), в подсчёт не вошли; в клетки у границы могут попадать куски соседних стран. Рейтинг «событий, задевших больше всего зданий» считает здания в зоне расчётной интенсивности ≥5.</p>
+    <p>Вкладка «Казахстан 3D» рисует по одному столбику на клетку: высота — число зданий (с сильным преувеличением, растёт при отдалении камеры), цвет — условная степень повреждения от выбранного события. Это сводка по клеткам, а не отдельные здания; детальные 3D-здания есть только для Алматы.</p>
+    <p><b>Что показывает рейтинг.</b> По опубликованной модели ни одно событие каталога 1975–2021 не даёт в Казахстане условной степени повреждения ≥1 при расчётной оценке: самые заметные — неглубокие события в Тянь-Шане (1978, 1990). Это согласуется с тем, что за этот период в стране не было разрушительных землетрясений, но модель — глобальное среднее без учёта грунтов и резонанса высоких зданий, поэтому кнопки «+1σ» и «+2σ» важны для оценки чувствительности.</p>
+
+    <h3>Сценарий «Устроить землетрясение»</h3>
+    <p>Своё землетрясение считается теми же формулами, что и события каталога: длина разрыва — по Уэллсу и Копперсмиту, интенсивность в каждой точке — по Allen, Wald &amp; Worden (2012) от ближайшей точки линии разрыва, с учётом глубины. Зоны IV…X+ на карте — расстояния, на которых расчётная интенсивность опускается до этого балла. Направление и тип разлома по умолчанию берутся у сильнейшего реального события с известным механизмом в радиусе 250–600 км («как у реальных разломов рядом»), их можно поменять вручную.</p>
+    <p><b>Люди в зоне</b> — население городов из справочника (без сёл, современное). <b>Здания Казахстана</b> — та же сетка OSM и те же классы уязвимости, что и в слое зданий; для каждой клетки средняя степень повреждения μ по Лагомарсино–Джовинацци переводится в долю зданий со степенью D0…D5 по биномиальному распределению с p = μ/5 (стандартное приближение макросейсмического метода). <b>Время прихода волны</b> — расстояние от очага, делённое на скорость поперечной волны ≈3,6 км/с; продольная волна (≈6,5 км/с) показана пунктиром. <b>Угроза цунами</b> — только грубое правило для неглубоких (до 100 км) подводных очагов M ≥ 6,5, а не расчёт волны.</p>
+    <p>Исторические сценарии для Казахстана (Верненское 1887, Чиликское 1889, Кеминское 1911) заданы по приблизительным макросейсмическим оценкам положения и магнитуды; это иллюстрация «если бы повторилось сегодня», а не реконструкция.</p>
+
+    <h3>Честные ограничения</h3>
+    <ul>
+      <li>Из двух возможных плоскостей разрыва (решение фокального механизма всегда даёт две) берётся первая — реальная неоднозначность этим не разрешается;</li>
+      <li>регрессия Уэллса-Копперсмита откалибрована в основном по событиям M5–8 и известна тем, что занижает длину разрыва для M9+;</li>
+      <li>ширина разрыва (downdip) не учитывается — только длина по простиранию;</li>
+      <li>грунтовые условия, направленность разрыва и качество застройки по-прежнему не учитываются нигде (для Алматы, стоящей на мощных осадках, интенсивность на практике может быть выше глобального среднего);</li>
+      <li>модель интенсивности не проверялась по реальным наблюдениям в Казахстане, только сверена по коэффициентам с публикацией;</li>
+      <li>цунами, вызванные оползнями или вулканами, не связываются с землетрясениями — только сейсмогенные;</li>
+      <li>население городов — современное, а не на момент события: для землетрясения 1975 года цифра «сколько человек в зоне» отвечает на вопрос «а если бы это случилось сегодня», а не что было тогда.</li>
+    </ul>
+    <p>Там, где каталог даёт честную оценку качества локации/глубины/магнитуды (A/B/C) и погрешность глубины — они показаны в карточке события как есть, без сглаживания.</p>
+    <p>Категории силы (light/moderate/strong/major/great) — по стандартным порогам Mw. Индекс риска региона — логарифм суммарной сейсмической энергии событий 1975+, привязанных к ближайшей стране очага.</p>
+    <p class="modal-source">Источники: ISC-GEM Earthquake Catalogue · SimpleMaps World Cities Database · Wells, D.L. &amp; Coppersmith, K.J. (1994), BSSA 84(4), 974–1002 · Allen, T.I., Wald, D.J. &amp; Worden, C.B. (2012), J. Seismology 16(3), 409–433 · Lagomarsino, S. &amp; Giovinazzi, S. (2006), Bull. Earthq. Eng. 4</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="data.js"></script>
+<script src="kz_grid.js"></script>
+<script>
+  // Необязательно: ключ YouTube Data API v3 (https://console.cloud.google.com/). Без ключа блок с роликами YouTube просто не показывается.
+  window.ATLAS_CONFIG = { youtubeApiKey: '' };
+</script>
+<script src="app.js"></script>
+<script src="enhance.js"></script>
+<script src="simulate.js"></script>
+</body>
+</html>
